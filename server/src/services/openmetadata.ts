@@ -67,3 +67,14 @@ export const getTableDetails = async (tableFqn: string) => {
   );
   return response.data;
 };
+
+export const getTableLineage = async (tableFqn: string) => {
+  const response = await axios.get(
+    `${OPMD_BASE_URL}/api/v1/lineage/table/name/${tableFqn}`,
+    {
+      params: { upstreamDepth: 2, downstreamDepth: 2 },
+      headers: { Authorization: `Bearer ${OPMD_TOKEN}` },
+    }
+  );
+  return response.data;
+};
