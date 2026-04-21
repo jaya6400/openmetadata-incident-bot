@@ -32,9 +32,12 @@ Provide a concise analysis in exactly 3 bullet points starting with •
 Rules:
 - No markdown formatting — no **, no ##, no backticks
 - Start each point with • 
-- Keep each bullet point under 20 words
-- Be specific and technical
-- Do not include any intro line like "Here's the analysis"
+- Format exactly like this:
+  • Root cause: [your analysis here]
+  • Action: [your analysis here]  
+  • Risk: [your analysis here]
+- Keep each point under 20 words after the label
+- Do not include any intro line
 `;
 
 const cleanAnalysis = (text: string): string => {
