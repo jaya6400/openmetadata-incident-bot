@@ -11,12 +11,10 @@ export const getSlackUserId = async (email: string): Promise<string | null> => {
       {
         params: { email },
         headers: { Authorization: `Bearer ${SLACK_BOT_TOKEN}` },
-      },
+      }
     );
     if (response.data.ok) return response.data.user.id;
-    console.warn(
-      `Slack user not found for email: ${email} — ${response.data.error}`,
-    );
+    console.warn(`Slack user not found for email: ${email} — ${response.data.error}`);
     return null;
   } catch (error) {
     console.error("Error looking up Slack user:", error);
@@ -33,6 +31,7 @@ export const sendSlackAlert = async (payload: {
   result?: string | null;
   downstreamCount?: number;
   downstreamTables?: string[];
+  aiAnalysis?: string;
 }): Promise<boolean> => {
   const {
     testName,
@@ -43,7 +42,9 @@ export const sendSlackAlert = async (payload: {
     result,
     downstreamCount,
     downstreamTables,
+    aiAnalysis,
   } = payload;
+
   const lineageUrl = `${OPMD_BASE_URL}/table/${encodeURIComponent(tableFqn)}/lineage`;
   const incidentUrl = `${OPMD_BASE_URL}/incident-manager`;
   const ownerMention = ownerSlackId ? `<@${ownerSlackId}>` : `*${ownerName}*`;
@@ -69,23 +70,25 @@ export const sendSlackAlert = async (payload: {
       ],
     },
     ...(result
-      ? [
-          {
-            type: "section",
-            text: { type: "mrkdwn", text: `*Failure Details:*\n${result}` },
-          },
-        ]
+      ? [{ type: "section", text: { type: "mrkdwn", text: `*Failure Details:*\n${result}` } }]
       : []),
     ...(downstreamCount && downstreamCount > 0
-      ? [
-          {
-            type: "section",
-            text: {
-              type: "mrkdwn",
-              text: `*⚠️ Impact:* ${downstreamCount} downstream table(s) affected:\n${downstreamTables?.map((t) => `• \`${t}\``).join("\n")}`,
-            },
+      ? [{
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `*⚠️ Impact:* ${downstreamCount} downstream table(s) affected:\n${downstreamTables?.map((t) => `• \`${t}\``).join("\n")}`,
           },
-        ]
+        }]
+      : []),
+    ...(aiAnalysis
+      ? [{
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: `*🤖 AI Root Cause Analysis:*\n${aiAnalysis}`,
+          },
+        }]
       : []),
     { type: "divider" },
     {
@@ -99,11 +102,7 @@ export const sendSlackAlert = async (payload: {
         },
         {
           type: "button",
-          text: {
-            type: "plain_text",
-            text: "📋 Incident Manager",
-            emoji: true,
-          },
+          text: { type: "plain_text", text: "📋 Incident Manager", emoji: true },
           url: incidentUrl,
         },
       ],
@@ -131,7 +130,7 @@ export const sendSlackAlert = async (payload: {
         Authorization: `Bearer ${SLACK_BOT_TOKEN}`,
         "Content-Type": "application/json",
       },
-    },
+    }
   );
 
   if (!response.data.ok) {
@@ -147,10 +146,7 @@ export const buildOwnerResponse = (table: any, fqn: string) => {
   const ownerName = owner?.displayName || owner?.name || "No owner assigned";
   const ownerType = owner?.type || "unknown";
   const description = table.description
-    ? table.description
-        .replace(/<[^>]*>/g, "")
-        .trim()
-        .slice(0, 200)
+    ? table.description.replace(/<[^>]*>/g, "").trim().slice(0, 200)
     : "No description";
 
   return {
@@ -176,11 +172,7 @@ export const buildOwnerResponse = (table: any, fqn: string) => {
         elements: [
           {
             type: "button",
-            text: {
-              type: "plain_text",
-              text: "🔗 View in OpenMetadata",
-              emoji: true,
-            },
+            text: { type: "plain_text", text: "🔗 View in OpenMetadata", emoji: true },
             url: `${OPMD_BASE_URL}/table/${encodeURIComponent(fqn)}`,
             style: "primary",
           },
@@ -210,10 +202,7 @@ export const buildStatusResponse = (table: any, fqn: string) => {
             text: `*Test Suite:*\n${hasTestSuite ? "✅ Configured" : "❌ Not configured"}`,
           },
           { type: "mrkdwn", text: `*Tags:*\n${tags}` },
-          {
-            type: "mrkdwn",
-            text: `*Service Type:*\n${table.serviceType || "Unknown"}`,
-          },
+          { type: "mrkdwn", text: `*Service Type:*\n${table.serviceType || "Unknown"}` },
         ],
       },
       {
@@ -221,11 +210,7 @@ export const buildStatusResponse = (table: any, fqn: string) => {
         elements: [
           {
             type: "button",
-            text: {
-              type: "plain_text",
-              text: "📊 View DQ Results",
-              emoji: true,
-            },
+            text: { type: "plain_text", text: "📊 View DQ Results", emoji: true },
             url: `${OPMD_BASE_URL}/table/${encodeURIComponent(fqn)}/data-quality`,
             style: "primary",
           },
@@ -292,11 +277,7 @@ export const buildLineageResponse = (lineage: any, fqn: string) => {
         elements: [
           {
             type: "button",
-            text: {
-              type: "plain_text",
-              text: "🔗 View Full Lineage",
-              emoji: true,
-            },
+            text: { type: "plain_text", text: "🔗 View Full Lineage", emoji: true },
             url: `${OPMD_BASE_URL}/table/${encodeURIComponent(fqn)}/lineage`,
             style: "primary",
           },
