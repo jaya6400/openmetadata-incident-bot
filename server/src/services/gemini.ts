@@ -24,19 +24,34 @@ Failure Details:
 - Upstream Tables (possible sources of bad data): ${upstreamTables.length > 0 ? upstreamTables.join(', ') : 'None'}
 - Downstream Tables (tables affected by this failure): ${downstreamTables.length > 0 ? downstreamTables.join(', ') : 'None'}
 
-Provide a concise analysis in exactly 3 bullet points:
+Provide a concise analysis in exactly 3 bullet points starting with •
 1. Most likely root cause of this failure
 2. Immediate action the data owner should take
 3. Which downstream tables are at risk and why
 
-Keep each bullet point under 20 words. Be specific and technical.
+Rules:
+- No markdown formatting — no **, no ##, no backticks
+- Start each point with • 
+- Keep each bullet point under 20 words
+- Be specific and technical
+- Do not include any intro line like "Here's the analysis"
 `;
+
+const cleanAnalysis = (text: string): string => {
+  return text
+    .replace(/\*\*/g, '')           // remove bold **
+    .replace(/#{1,6}\s/g, '')       // remove headers
+    .replace(/`/g, '')              // remove backticks
+    .replace(/^Here.*?:\n?/im, '')  // remove "Here's the analysis:" intro
+    .replace(/^\d+\.\s+/gm, '• ')  // convert "1. " to "• "
+    .trim();
+};
 
   // Retry up to 3 times on 503
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const result_ai = await model.generateContent(prompt);
-      return result_ai.response.text().trim();
+      return cleanAnalysis(result_ai.response.text().trim());
     } catch (error: any) {
       const is503 = error?.status === 503;
       console.error(`Gemini API error (attempt ${attempt}):`, error?.message || error);
