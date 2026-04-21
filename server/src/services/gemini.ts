@@ -1,8 +1,9 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { constrainedMemory } from 'node:process';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export const analyzeFailure = async (payload: {
   testName: string;
@@ -31,12 +32,21 @@ Provide a concise analysis in exactly 3 bullet points:
 Keep each bullet point under 20 words. Be specific and technical.
 `;
 
-  try {
-    const result_ai = await model.generateContent(prompt);
-    const text = result_ai.response.text().trim();
-    return text;
-  } catch (error) {
-    console.error('Gemini API error:', error);
-    return '• AI analysis unavailable at this time.';
+  // Retry up to 3 times on 503
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const result_ai = await model.generateContent(prompt);
+      return result_ai.response.text().trim();
+    } catch (error: any) {
+      const is503 = error?.status === 503;
+      console.error(`Gemini API error (attempt ${attempt}):`, error?.message || error);
+      if (is503 && attempt < 3) {
+        console.log(`Retrying in ${attempt * 2}s...`);
+        await sleep(attempt * 2000);
+        continue;
+      }
+      return '• AI analysis unavailable at this time.';
+    }
   }
+  return '• AI analysis unavailable at this time.';
 };
