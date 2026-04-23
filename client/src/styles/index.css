@@ -505,3 +505,233 @@ body {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* App shell — stacks header + (sidebar + main) + footer vertically */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+ 
+/* Let the layout grow to fill space between header and footer */
+.layout {
+  flex: 1;
+}
+ 
+/* ── App Header ───────────────────────────────────────────── */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0 1.75rem;
+  height: 60px;
+  background: #0f1117;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  flex-shrink: 0;
+}
+ 
+.app-header-left {
+  flex-shrink: 0;
+}
+ 
+.app-header-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+ 
+.app-header-logo-icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+ 
+.app-header-logo-icon img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+ 
+.app-header-logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+ 
+.app-header-logo-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #f0f0ee;
+  letter-spacing: 0.01em;
+}
+ 
+.app-header-logo-tag {
+  font-size: 0.68rem;
+  color: rgba(255,255,255,0.35);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+ 
+/* Nav */
+.app-header-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1;
+  justify-content: center;
+}
+ 
+.app-header-nav-link {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(255,255,255,0.4);
+  text-decoration: none;
+  padding: 0.35rem 0.85rem;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+  letter-spacing: 0.02em;
+}
+ 
+.app-header-nav-link:hover {
+  color: rgba(255,255,255,0.8);
+  background: rgba(255,255,255,0.06);
+}
+ 
+.app-header-nav-link.active {
+  color: #f0f0ee;
+  background: rgba(255,255,255,0.1);
+}
+ 
+/* Header action buttons */
+.app-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+ 
+.header-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.9rem;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s, transform 0.1s;
+  letter-spacing: 0.02em;
+}
+ 
+.header-action-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+ 
+.header-action-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+ 
+.header-action-btn.fetch {
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.75);
+  border: 1px solid rgba(255,255,255,0.12);
+}
+ 
+.header-action-btn.fetch:hover:not(:disabled) {
+  background: rgba(255,255,255,0.13);
+  color: #fff;
+}
+ 
+.header-action-btn.simulate {
+  background: #e05252;
+  color: #fff;
+}
+ 
+.header-action-btn.simulate:hover:not(:disabled) {
+  background: #c94444;
+}
+ 
+.btn-spinner {
+  display: inline-block;
+  animation: spin 0.7s linear infinite;
+}
+ 
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+ 
+/* ── App Footer ───────────────────────────────────────────── */
+.app-footer {
+  background: #0f1117;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  padding: 0.75rem 1.75rem;
+  flex-shrink: 0;
+}
+ 
+.app-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: rgba(255,255,255,0.28);
+  gap: 1rem;
+}
+ 
+.app-footer-center {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+ 
+.app-footer-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #52c97a;
+  flex-shrink: 0;
+}
+ 
+.app-footer-link {
+  color: rgba(255,255,255,0.45);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+ 
+.app-footer-link:hover {
+  color: rgba(255,255,255,0.8);
+}
+ 
+/* ── Toast ────────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.65rem 1.25rem;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  z-index: 9999;
+  white-space: nowrap;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.35);
+  pointer-events: none;
+}
+ 
+.toast-success {
+  background: #1a2e22;
+  color: #6ee89a;
+  border: 1px solid rgba(82, 201, 122, 0.3);
+}
+ 
+.toast-error {
+  background: #2e1a1a;
+  color: #e88080;
+  border: 1px solid rgba(224, 82, 82, 0.3);
+}
+ 

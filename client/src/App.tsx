@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Sidebar from './components/Sidebar';
+import Header from './components/Header';
+import Footer from './components/Footer';
 import StatCard from './components/StatCard';
 import IncidentRow from './components/IncidentRow';
 import EmptyState from './components/EmptyState';
@@ -8,22 +10,78 @@ import type { Incident } from './types/incident';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
+// Matches the real OpenMetadata ChangeEvent schema (changeEvent.json)
+// Required fields: id, eventType, entityType, entityId, timestamp
+const buildSimulatePayload = () => ({
+  id: crypto.randomUUID(),
+  eventType: 'entityUpdated',
+  entityType: 'testCase',
+  entityId: crypto.randomUUID(),
+  entityFullyQualifiedName:
+    'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders.stg_orders_row_count_to_be_between',
+  timestamp: Date.now(),
+  userName: 'ingestion-bot',
+  entity: {
+    id: crypto.randomUUID(),
+    name: 'stg_orders_row_count_to_be_between',
+    fullyQualifiedName:
+      'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders.stg_orders_row_count_to_be_between',
+    entityLink:
+      '<#E::table::acme_nexus_analytics.ANALYTICS.STAGING.stg_orders>',
+    entityFQN: 'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders',
+    testSuite: {
+      id: crypto.randomUUID(),
+      name: 'acme_nexus_analytics_test_suite',
+      type: 'testSuite',
+    },
+    testCaseResult: {
+      result: 'Row count 42 is not between expected range 100 and 500.',
+      testResultValue: [{ value: '42', name: 'rowCount' }],
+      testCaseStatus: 'Failed',
+      testCaseFailureReason: 'RowCountNotInRange',
+      testCaseFailureComment: 'Row count 42 is not between expected range 100 and 500.',
+      timestamp: Date.now(),
+    },
+  },
+  changeDescription: {
+    fieldsAdded: [
+      {
+        name: 'testCaseResult',
+        newValue: JSON.stringify({
+          result: 'Row count 42 is not between expected range 100 and 500.',
+          testResultValue: [{ value: '42', name: 'rowCount' }],
+          testCaseStatus: 'Failed',
+          testCaseFailureReason: 'RowCountNotInRange',
+          testCaseFailureComment: 'Row count 42 is not between expected range 100 and 500.',
+          timestamp: Date.now(),
+        }),
+      },
+    ],
+    fieldsUpdated: [],
+    fieldsDeleted: [],
+  },
+});
+
 export default function App() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
-  const [live, setLive] = useState(true);
   const [filter, setFilter] = useState<'all' | 'failed'>('all');
+  const [simulating, setSimulating] = useState(false);
+  const [fetchingOM, setFetchingOM] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  const showToast = (message: string, type: 'success' | 'error') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  };
 
   const fetchIncidents = useCallback(async () => {
     try {
       const res = await fetch(`${API_URL}/api/incidents`);
       const data = await res.json();
       setIncidents(data.incidents || []);
-      setLastUpdated(new Date());
-      setLive(true);
     } catch {
-      setLive(false);
+      // silently fail on background refresh
     } finally {
       setLoading(false);
     }
@@ -35,88 +93,152 @@ export default function App() {
     return () => clearInterval(interval);
   }, [fetchIncidents]);
 
+  // POST a real ChangeEvent payload to your webhook — no curl needed
+  const handleSimulate = async () => {
+    setSimulating(true);
+    try {
+      const res = await fetch(`${API_URL}/api/webhook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildSimulatePayload()),
+      });
+      if (!res.ok) throw new Error(`Webhook returned ${res.status}`);
+      showToast('✅ Incident simulated — Slack alert sent!', 'success');
+      setTimeout(fetchIncidents, 1000);
+    } catch (err) {
+      console.error('Simulate error:', err);
+      showToast('❌ Simulation failed — check backend logs', 'error');
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  // Fetch real incidents from OpenMetadata sandbox via backend proxy
+  const handleFetchOM = async () => {
+    setFetchingOM(true);
+    try {
+      const res = await fetch(`${API_URL}/api/om-incidents`);
+      if (!res.ok) throw new Error(`OM fetch returned ${res.status}`);
+      const data = await res.json();
+      const count = data.total ?? data.incidents?.length ?? 0;
+      showToast(
+        count > 0
+          ? `✅ Pulled ${count} incident(s) from OpenMetadata`
+          : '✅ No open incidents in OpenMetadata right now',
+        'success'
+      );
+      await fetchIncidents();
+    } catch (err) {
+      console.error('Fetch OM error:', err);
+      showToast('❌ Failed to fetch from OpenMetadata', 'error');
+    } finally {
+      setFetchingOM(false);
+    }
+  };
+
   const total = incidents.length;
   const failed = incidents.filter(i => i.status === 'Failed').length;
   const slackSent = incidents.filter(i => i.slackSent).length;
   const healthy = total - failed;
-  const filtered = filter === 'failed' ? incidents.filter(i => i.status === 'Failed') : incidents;
+  const filtered =
+    filter === 'failed' ? incidents.filter(i => i.status === 'Failed') : incidents;
 
   return (
-    <div className="layout">
-      <Sidebar total={total} failed={failed} healthy={healthy} />
+    <div className="app-shell">
+      <Header
+        onSimulate={handleSimulate}
+        onFetchOM={handleFetchOM}
+        simulating={simulating}
+        fetchingOM={fetchingOM}
+      />
 
-      <div className="main-content">
-        {/* Topbar */}
-        <header className="topbar">
-          <div>
-            <div className="topbar-title">Incident Feed</div>
-            <div className="topbar-sub">Data Quality Failures · OpenMetadata</div>
-          </div>
-          <div className="topbar-actions">
-            <div className={`live-badge ${live ? 'online' : 'offline'}`}>
-              <div className="live-dot" />
-              {live ? 'Live' : 'Offline'} · {lastUpdated.toLocaleTimeString()}
-            </div>
-            <div className="filter-group">
-              {(['all', 'failed'] as const).map(f => (
-                <button
-                  key={f}
-                  className={`filter-btn ${filter === f ? 'active' : ''}`}
-                  onClick={() => setFilter(f)}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
-            <button className="refresh-btn" onClick={fetchIncidents}>↻ Refresh</button>
-          </div>
-        </header>
+      <div className="layout">
+        <Sidebar total={total} failed={failed} healthy={healthy} />
 
-        <main className="page-main">
-          {/* Stats */}
-          <div className="stats-grid">
-            <StatCard label="Total Incidents" value={total} sub="All time recorded" color="var(--blue)" icon="📊" index={0} />
-            <StatCard label="DQ Failures" value={failed} sub="Require attention" color="var(--red)" icon="🔴" index={1} />
-            <StatCard label="Slack Alerts Sent" value={slackSent} sub="Teams notified" color="var(--accent)" icon="💬" index={2} />
-          </div>
-
-          {/* Feed header */}
-          <div className="feed-header">
-            <div className="feed-title-group">
-              <span className="feed-title">Recent Incidents</span>
-              <span className="feed-count">{filtered.length}</span>
+        <div className="main-content">
+          {/* Topbar — filter controls only, live badge removed */}
+          <div className="topbar">
+            <div>
+              <div className="topbar-title">Incident Feed</div>
+              <div className="topbar-sub">Data Quality Failures · OpenMetadata</div>
             </div>
-            <span className="feed-refresh-note">Auto-refresh: 30s</span>
-          </div>
-
-          {/* Table header */}
-          {filtered.length > 0 && (
-            <div className="table-header">
-              {['Test / Table', 'Owner', 'Status', 'Time'].map((h, i) => (
-                <div key={h} className={`table-header-cell ${i === 3 ? 'right' : ''}`}>{h}</div>
-              ))}
-            </div>
-          )}
-
-          {/* Content */}
-          {loading ? (
-            <div className="loading-state">
-              <div className="loading-spinner">⟳</div>
-              <div>Fetching incidents...</div>
-            </div>
-          ) : filtered.length === 0 ? (
-            <EmptyState isFiltered={filter === 'failed'} />
-          ) : (
-            <AnimatePresence>
-              <div className="incident-list">
-                {filtered.map((incident, i) => (
-                  <IncidentRow key={incident.id} incident={incident} index={i} />
+            <div className="topbar-actions">
+              <div className="filter-group">
+                {(['all', 'failed'] as const).map(f => (
+                  <button
+                    key={f}
+                    className={`filter-btn ${filter === f ? 'active' : ''}`}
+                    onClick={() => setFilter(f)}
+                  >
+                    {f.toUpperCase()}
+                  </button>
                 ))}
               </div>
-            </AnimatePresence>
-          )}
-        </main>
+              <button className="refresh-btn" onClick={fetchIncidents}>
+                ↻ Refresh
+              </button>
+            </div>
+          </div>
+
+          <main className="page-main">
+            <div className="stats-grid">
+              <StatCard label="Total Incidents" value={total} sub="All time recorded" color="var(--blue)" icon="📊" index={0} />
+              <StatCard label="DQ Failures" value={failed} sub="Require attention" color="var(--red)" icon="🔴" index={1} />
+              <StatCard label="Slack Alerts Sent" value={slackSent} sub="Teams notified" color="var(--accent)" icon="💬" index={2} />
+            </div>
+
+            <div className="feed-header">
+              <div className="feed-title-group">
+                <span className="feed-title">Recent Incidents</span>
+                <span className="feed-count">{filtered.length}</span>
+              </div>
+              <span className="feed-refresh-note">Auto-refresh: 30s</span>
+            </div>
+
+            {filtered.length > 0 && (
+              <div className="table-header">
+                {['Test / Table', 'Owner', 'Status', 'Time'].map((h, i) => (
+                  <div key={h} className={`table-header-cell ${i === 3 ? 'right' : ''}`}>{h}</div>
+                ))}
+              </div>
+            )}
+
+            {loading ? (
+              <div className="loading-state">
+                <div className="loading-spinner">⟳</div>
+                <div>Fetching incidents...</div>
+              </div>
+            ) : filtered.length === 0 ? (
+              <EmptyState isFiltered={filter === 'failed'} />
+            ) : (
+              <AnimatePresence>
+                <div className="incident-list">
+                  {filtered.map((incident, i) => (
+                    <IncidentRow key={incident.id} incident={incident} index={i} />
+                  ))}
+                </div>
+              </AnimatePresence>
+            )}
+          </main>
+        </div>
       </div>
+
+      <Footer />
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key="toast"
+            className={`toast toast-${toast.type}`}
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 40 }}
+            transition={{ duration: 0.25 }}
+          >
+            {toast.message}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
