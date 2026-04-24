@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const OM_URL = import.meta.env.VITE_OM_URL || 'https://sandbox.open-metadata.org';
 
 interface Owner {
   id: string;
@@ -69,6 +70,14 @@ export default function OwnersView() {
               <div className="owner-card-name">{owner.name}</div>
               <div className="owner-card-email">{owner.email}</div>
               <div className="owner-card-table">{owner.tableFqn}</div>
+              <a
+                className="owner-card-link"
+                href={`${OM_URL}/table/${encodeURIComponent(owner.tableFqn)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View in OpenMetadata ↗
+              </a>
             </div>
             <div className="owner-card-badge">
               <span className={`owner-incident-count ${owner.incidentCount > 0 ? 'has-incidents' : ''}`}>

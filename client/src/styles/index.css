@@ -814,6 +814,17 @@ button {
   word-break: break-word;
 }
 
+.lineage-card-link,
+.owner-card-link {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10px;
+  color: var(--accent-deep);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .lineage-nodes {
   margin-top: 16px;
   display: flex;

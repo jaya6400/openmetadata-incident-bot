@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const OM_URL = import.meta.env.VITE_OM_URL || 'https://sandbox.open-metadata.org';
 
 interface LineageNode {
   id: string;
@@ -76,6 +77,14 @@ export default function LineageView() {
               <span className="lineage-entity-type">{item.entity.type}</span>
             </div>
             <div className="lineage-fqn">{item.entity.fqn}</div>
+            <a
+              className="lineage-card-link"
+              href={`${OM_URL}/table/${encodeURIComponent(item.entity.fqn)}/lineage`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View lineage ↗
+            </a>
 
             {item.nodes.length > 0 && (
               <div className="lineage-nodes">
