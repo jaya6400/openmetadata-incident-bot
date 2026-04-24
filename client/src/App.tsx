@@ -1,7 +1,6 @@
-import { useEffect, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import Sidebar from './components/Sidebar';
-import Header from './components/Header';
 import Footer from './components/Footer';
 import StatCard from './components/StatCard';
 import IncidentRow from './components/IncidentRow';
@@ -63,11 +62,12 @@ const buildSimulatePayload = () => ({
 
 export default function App() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [loading, setLoading]     = useState(true);
-  const [filter, setFilter]       = useState<'all' | 'failed'>('all');
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<'all' | 'failed'>('all');
   const [activeTab, setActiveTab] = useState('incidents');
-  const [simulating, setSimulating]   = useState(false);
-  const [fetchingOM, setFetchingOM]   = useState(false);
+  const [simulating, setSimulating] = useState(false);
+  const [fetchingOM, setFetchingOM] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error') => {
@@ -77,17 +77,16 @@ export default function App() {
 
   const fetchIncidents = useCallback(async () => {
     try {
-      const res  = await fetch(`${API_URL}/api/incidents`);
+      const res = await fetch(`${API_URL}/api/incidents`);
       const data = await res.json();
       setIncidents(data.incidents || []);
     } catch {
-      // silently fail on background refresh
+      // Silently fail on background refresh.
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Auto-refresh every 5 seconds
   useEffect(() => {
     fetchIncidents();
     const interval = setInterval(fetchIncidents, 5000);
@@ -103,11 +102,11 @@ export default function App() {
         body: JSON.stringify(buildSimulatePayload()),
       });
       if (!res.ok) throw new Error(`Webhook returned ${res.status}`);
-      showToast('✅ Incident simulated — Slack alert sent!', 'success');
+      showToast('Incident simulated and Slack alert sent.', 'success');
       setTimeout(fetchIncidents, 1000);
     } catch (err) {
       console.error('Simulate error:', err);
-      showToast('❌ Simulation failed — check backend logs', 'error');
+      showToast('Simulation failed. Check backend logs.', 'error');
     } finally {
       setSimulating(false);
     }
@@ -119,77 +118,161 @@ export default function App() {
       const res = await fetch(`${API_URL}/api/om-incidents`);
       if (!res.ok) throw new Error(`OM fetch returned ${res.status}`);
       const data = await res.json();
-      const count = data.total ?? data.incidents?.length ?? 0;
+      const pulledIncidents = (Array.isArray(data.incidents) ? data.incidents : []) as Incident[];
+      const count = data.total ?? pulledIncidents.length ?? 0;
+
+      setIncidents((current) => {
+        const merged = [...pulledIncidents, ...current];
+        const deduped = merged.filter(
+          (incident, index, array) => array.findIndex((candidate) => candidate.id === incident.id) === index
+        );
+        return deduped
+          .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+          .slice(0, 50);
+      });
+
       showToast(
         count > 0
-          ? `✅ Pulled ${count} incident(s) from OpenMetadata`
-          : '✅ No open incidents in OpenMetadata sandbox right now',
+          ? `Pulled ${count} result(s) from OpenMetadata.`
+          : 'No recent test results found in the OpenMetadata sandbox.',
         'success'
       );
-      await fetchIncidents();
     } catch (err) {
       console.error('Fetch OM error:', err);
-      showToast('❌ Failed to fetch from OpenMetadata', 'error');
+      showToast('Failed to fetch from OpenMetadata.', 'error');
     } finally {
       setFetchingOM(false);
     }
   };
 
-  const total    = incidents.length;
-  const failed   = incidents.filter(i => i.status === 'Failed').length;
-  const slackSent = incidents.filter(i => i.slackSent).length;
-  const healthy  = total - failed;
-  const filtered = filter === 'failed'
-    ? incidents.filter(i => i.status === 'Failed')
-    : incidents;
+  const total = incidents.length;
+  const failed = incidents.filter((incident) => incident.status === 'Failed').length;
+  const slackSent = incidents.filter((incident) => incident.slackSent).length;
+  const healthy = total - failed;
+  const filtered =
+    filter === 'failed'
+      ? incidents.filter((incident) => incident.status === 'Failed')
+      : incidents;
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    setSidebarOpen(false);
+  };
+
+  const topbarContent = {
+    incidents: {
+      title: 'Incident Feed',
+      subtitle: 'Data Quality Failures · OpenMetadata',
+    },
+    lineage: {
+      title: 'Lineage',
+      subtitle: 'Upstream and downstream dependencies for incident tables',
+    },
+    owners: {
+      title: 'Owners',
+      subtitle: 'Ownership view for tables involved in recent test results',
+    },
+  } as const;
+
+  const activeTopbar = topbarContent[activeTab as keyof typeof topbarContent] ?? topbarContent.incidents;
 
   return (
-    <div className="app-shell">
-      <Header
-        onSimulate={handleSimulate}
-        onFetchOM={handleFetchOM}
-        simulating={simulating}
-        fetchingOM={fetchingOM}
-      />
-
+    <div className={`app-shell${sidebarOpen ? ' sidebar-open' : ''}`}>
       <div className="layout">
         <Sidebar
           total={total}
           failed={failed}
           healthy={healthy}
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={handleTabChange}
+        />
+
+        <button
+          type="button"
+          className={`sidebar-scrim${sidebarOpen ? ' visible' : ''}`}
+          aria-label="Close navigation"
+          onClick={() => setSidebarOpen(false)}
         />
 
         <div className="main-content">
-          {activeTab === 'incidents' && (
-            <>
-              {/* Topbar */}
-              <div className="topbar">
-                <div>
-                  <div className="topbar-title">Incident Feed</div>
-                  <div className="topbar-sub">Data Quality Failures · OpenMetadata</div>
-                </div>
-                <div className="topbar-actions">
-                  <div className="filter-group">
-                    {(['all', 'failed'] as const).map(f => (
-                      <button
-                        key={f}
-                        className={`filter-btn ${filter === f ? 'active' : ''}`}
-                        onClick={() => setFilter(f)}
-                      >
-                        {f.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+          <div className="topbar">
+            <div className="topbar-main">
+              <button
+                type="button"
+                className="mobile-menu-btn"
+                aria-label="Open navigation"
+                onClick={() => setSidebarOpen(true)}
+              >
+                Menu
+              </button>
+              <div>
+                <div className="topbar-title">{activeTopbar.title}</div>
+                <div className="topbar-sub">{activeTopbar.subtitle}</div>
               </div>
+            </div>
 
-              <main className="page-main">
+            {activeTab === 'incidents' && (
+              <div className="topbar-actions">
+                <div className="filter-group">
+                  {(['all', 'failed'] as const).map((value) => (
+                    <button
+                      key={value}
+                      className={`filter-btn ${filter === value ? 'active' : ''}`}
+                      onClick={() => setFilter(value)}
+                    >
+                      {value.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  className="topbar-btn fetch"
+                  onClick={handleFetchOM}
+                  disabled={fetchingOM}
+                  title="Pull latest incidents from OpenMetadata sandbox"
+                >
+                  {fetchingOM ? 'Fetching Incident...' : 'Fetch Incident'}
+                </button>
+
+                <button
+                  className="topbar-btn simulate"
+                  onClick={handleSimulate}
+                  disabled={simulating}
+                  title="Simulate a DQ failure webhook event"
+                >
+                  {simulating ? 'Simulating Incident...' : 'Simulate Incident'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {activeTab === 'incidents' && (
+            <main className="page-main">
                 <div className="stats-grid">
-                  <StatCard label="Total Incidents" value={total}    sub="All time recorded"  color="var(--blue)"   icon="📊" index={0} />
-                  <StatCard label="DQ Failures"     value={failed}   sub="Require attention"  color="var(--red)"    icon="🔴" index={1} />
-                  <StatCard label="Slack Alerts Sent" value={slackSent} sub="Teams notified"  color="var(--accent)" icon="💬" index={2} />
+                  <StatCard
+                    label="Total Incidents"
+                    value={total}
+                    sub="All time recorded"
+                    color="var(--blue)"
+                    icon="📊"
+                    index={0}
+                  />
+                  <StatCard
+                    label="DQ Failures"
+                    value={failed}
+                    sub="Require attention"
+                    color="var(--red)"
+                    icon="🔴"
+                    index={1}
+                  />
+                  <StatCard
+                    label="Slack Alerts Sent"
+                    value={slackSent}
+                    sub="Teams notified"
+                    color="var(--accent)"
+                    icon="💬"
+                    index={2}
+                  />
                 </div>
 
                 <div className="feed-header">
@@ -202,8 +285,13 @@ export default function App() {
 
                 {filtered.length > 0 && (
                   <div className="table-header">
-                    {['Test / Table', 'Owner', 'Status', 'Time'].map((h, i) => (
-                      <div key={h} className={`table-header-cell ${i === 3 ? 'right' : ''}`}>{h}</div>
+                    {['Test / Table', 'Owner', 'Status', 'Time'].map((heading, index) => (
+                      <div
+                        key={heading}
+                        className={`table-header-cell ${index === 3 ? 'right' : ''}`}
+                      >
+                        {heading}
+                      </div>
                     ))}
                   </div>
                 )}
@@ -218,14 +306,13 @@ export default function App() {
                 ) : (
                   <AnimatePresence>
                     <div className="incident-list">
-                      {filtered.map((incident, i) => (
-                        <IncidentRow key={incident.id} incident={incident} index={i} />
+                      {filtered.map((incident, index) => (
+                        <IncidentRow key={incident.id} incident={incident} index={index} />
                       ))}
                     </div>
                   </AnimatePresence>
                 )}
-              </main>
-            </>
+            </main>
           )}
 
           {activeTab === 'lineage' && (
@@ -239,10 +326,10 @@ export default function App() {
               <OwnersView />
             </main>
           )}
+
+          <Footer />
         </div>
       </div>
-
-      <Footer />
 
       <AnimatePresence>
         {toast && (

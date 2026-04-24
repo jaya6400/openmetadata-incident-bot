@@ -35,16 +35,20 @@ export const getOMIncidents = async (_req: Request, res: Response) => {
       const fqn: string = item.testCaseFQN || '';
       const tableFQN = fqn.split('.').slice(0, -1).join('.');
       const testName = fqn.split('.').pop() || fqn;
+      const isPassed = item.testCaseResolutionStatusType === 'Resolved';
+      const timestamp = item.updatedAt || item.timestamp || new Date().toISOString();
 
       return {
         id:           item.id || `om-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        testCaseName: testName,
+        testName,
         tableFQN,
-        message:      `[OM] ${item.severity || 'Unknown'} — ${fqn}`,
-        owner:        item.assignee?.name || process.env.OWNER_EMAIL || 'unassigned',
-        status:       item.testCaseResolutionStatusType === 'Resolved' ? 'Passed' : 'Failed',
+        result:       isPassed
+          ? `[OM] ${item.severity || 'Info'} test result is resolved/passed for ${fqn}`
+          : `[OM] ${item.severity || 'Unknown'} test incident is still active for ${fqn}`,
+        ownerName:    item.assignee?.name || process.env.OWNER_EMAIL || 'Unassigned',
+        status:       isPassed ? 'Passed' : 'Failed',
         slackSent:    false,
-        timestamp:    item.updatedAt || Date.now(),
+        timestamp,
         source:       'openmetadata-pull',
       };
     });
