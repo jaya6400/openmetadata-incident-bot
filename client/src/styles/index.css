@@ -366,6 +366,12 @@ button {
   box-shadow: 0 14px 28px rgba(176, 52, 40, 0.2);
 }
 
+.topbar-btn.simulate-passed {
+  background: linear-gradient(135deg, #3ea86d, #238652);
+  color: #f5fff8;
+  box-shadow: 0 14px 28px rgba(35, 134, 82, 0.18);
+}
+
 .page-main {
   flex: 1;
   display: flex;
@@ -602,6 +608,10 @@ button {
 
 .owner-slack.failed {
   color: var(--red);
+}
+
+.owner-slack.neutral {
+  color: var(--text-2);
 }
 
 .status-badge {

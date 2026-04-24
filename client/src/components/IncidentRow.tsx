@@ -1,28 +1,34 @@
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import type { Incident } from '../types/incident';
 import { timeAgo, shortTable, schemaPath } from '../utils/format';
 
 const OM_URL = import.meta.env.VITE_OM_URL || 'https://sandbox.open-metadata.org';
 
-interface Props { incident: Incident; index: number; }
+interface Props {
+  incident: Incident;
+  index: number;
+}
 
 export default function IncidentRow({ incident, index }: Props) {
   const [expanded, setExpanded] = useState(false);
   const isFailed = incident.status === 'Failed';
+  const notificationState = isFailed
+    ? incident.slackSent
+      ? { className: 'sent', label: '✓ Notified' }
+      : { className: 'failed', label: '✕ Not sent' }
+    : { className: 'neutral', label: 'No alert needed' };
 
-  // Parse AI analysis string from backend
-  // Expected format: "Root Cause: ...\nAction: ...\nRisk: ..."
   const parseAI = (raw: string | undefined | null) => {
     if (!raw) return null;
     const rootCause = raw.match(/root cause[:\s]+([^\n]+)/i)?.[1]?.trim();
-    const action    = raw.match(/action[:\s]+([^\n]+)/i)?.[1]?.trim();
-    const risk      = raw.match(/risk[:\s]+([^\n]+)/i)?.[1]?.trim();
+    const action = raw.match(/action[:\s]+([^\n]+)/i)?.[1]?.trim();
+    const risk = raw.match(/risk[:\s]+([^\n]+)/i)?.[1]?.trim();
     if (!rootCause && !action && !risk) return { raw };
     return { rootCause, action, risk };
   };
 
-  const ai = parseAI((incident as any).aiAnalysis);
+  const ai = parseAI((incident as Incident & { aiAnalysis?: string }).aiAnalysis);
 
   return (
     <motion.div
@@ -31,11 +37,9 @@ export default function IncidentRow({ incident, index }: Props) {
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: index * 0.06, duration: 0.35, ease: 'easeOut' }}
       style={{ display: 'block', cursor: ai ? 'pointer' : 'default' }}
-      onClick={() => ai && setExpanded(e => !e)}
+      onClick={() => ai && setExpanded((value) => !value)}
     >
-      {/* Main row grid */}
       <div className="incident-row-grid">
-        {/* Test info */}
         <div>
           <div className="incident-test-name" title={incident.testName}>
             {incident.testName}
@@ -57,20 +61,18 @@ export default function IncidentRow({ incident, index }: Props) {
           )}
         </div>
 
-        {/* Owner */}
         <div className="incident-owner">
           <div className="owner-avatar">
             {incident.ownerName.charAt(0).toUpperCase()}
           </div>
           <div>
             <div className="owner-name">{incident.ownerName}</div>
-            <div className={`owner-slack ${incident.slackSent ? 'sent' : 'failed'}`}>
-              {incident.slackSent ? '✓ Notified' : '✗ Not sent'}
+            <div className={`owner-slack ${notificationState.className}`}>
+              {notificationState.label}
             </div>
           </div>
         </div>
 
-        {/* Status */}
         <div>
           <div className={`status-badge ${isFailed ? 'failed' : 'success'}`}>
             <span className="status-badge-dot">●</span>
@@ -78,7 +80,6 @@ export default function IncidentRow({ incident, index }: Props) {
           </div>
         </div>
 
-        {/* Time */}
         <div className="incident-time">
           <div className="incident-time-value">{timeAgo(incident.timestamp)}</div>
           <a
@@ -86,14 +87,13 @@ export default function IncidentRow({ incident, index }: Props) {
             href={`${OM_URL}/table/${encodeURIComponent(incident.tableFqn)}`}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={e => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           >
             View ↗
           </a>
         </div>
       </div>
 
-      {/* AI Analysis — expands on click */}
       <AnimatePresence>
         {expanded && ai && (
           <motion.div
@@ -104,7 +104,7 @@ export default function IncidentRow({ incident, index }: Props) {
             transition={{ duration: 0.25 }}
           >
             <div className="ai-analysis-inner">
-              <div className="ai-analysis-title">🤖 Gemini AI Analysis</div>
+              <div className="ai-analysis-title">Gemini AI Analysis</div>
               {ai.raw ? (
                 <p className="ai-raw">{ai.raw}</p>
               ) : (
