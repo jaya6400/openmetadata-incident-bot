@@ -8,8 +8,8 @@ export const listIncidents = (_req: Request, res: Response) => {
 };
 
 // GET /api/om-incidents — proxies OpenMetadata Incident Manager API
-export const getOMIncidents = async (req: Request, res: Response) => {
-  const OPMD_URL = process.env.OPMD_URL;
+export const getOMIncidents = async (_req: Request, res: Response) => {
+  const OPMD_URL       = process.env.OPMD_URL;
   const OPMD_JWT_TOKEN = process.env.OPMD_JWT_TOKEN;
 
   if (!OPMD_URL || !OPMD_JWT_TOKEN) {
@@ -37,15 +37,15 @@ export const getOMIncidents = async (req: Request, res: Response) => {
       const testName = fqn.split('.').pop() || fqn;
 
       return {
-        id: item.id || `om-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        id:           item.id || `om-${Date.now()}-${Math.random().toString(36).slice(2)}`,
         testCaseName: testName,
         tableFQN,
-        message: `[OM] ${item.severity || 'Unknown'} — ${fqn}`,
-        owner: item.assignee?.name || process.env.OWNER_EMAIL || 'unassigned',
-        status: item.testCaseResolutionStatusType === 'Resolved' ? 'Passed' : 'Failed',
-        slackSent: false,
-        timestamp: item.updatedAt || Date.now(),
-        source: 'openmetadata-pull',
+        message:      `[OM] ${item.severity || 'Unknown'} — ${fqn}`,
+        owner:        item.assignee?.name || process.env.OWNER_EMAIL || 'unassigned',
+        status:       item.testCaseResolutionStatusType === 'Resolved' ? 'Passed' : 'Failed',
+        slackSent:    false,
+        timestamp:    item.updatedAt || Date.now(),
+        source:       'openmetadata-pull',
       };
     });
 
@@ -61,4 +61,85 @@ export const getOMIncidents = async (req: Request, res: Response) => {
 
     return res.status(500).json({ error: 'Failed to fetch from OpenMetadata', detail });
   }
+};
+
+// GET /api/lineage — fetches lineage from OM for each unique tableFQN in incidents
+export const getLineage = async (_req: Request, res: Response) => {
+  const OPMD_URL       = process.env.OPMD_URL;
+  const OPMD_JWT_TOKEN = process.env.OPMD_JWT_TOKEN;
+
+  const incidents  = getStoredIncidents();
+  const uniqueFQNs = [...new Set(incidents.map((i: any) => i.tableFqn).filter(Boolean))] as string[];
+
+  if (!OPMD_URL || !OPMD_JWT_TOKEN || uniqueFQNs.length === 0) {
+    return res.json({ lineage: [] });
+  }
+
+  const results = await Promise.allSettled(
+    uniqueFQNs.map(async (fqn: string) => {
+      try {
+        const r = await axios.get(
+          `${OPMD_URL}/api/v1/lineage/table/name/${encodeURIComponent(fqn)}`,
+          {
+            headers: { Authorization: `Bearer ${OPMD_JWT_TOKEN}` },
+            params:  { upstreamDepth: 1, downstreamDepth: 1 },
+            timeout: 6000,
+          }
+        );
+        const data = r.data;
+        return {
+          entity: {
+            id:   data.entity?.id   || fqn,
+            name: data.entity?.name || fqn.split('.').pop(),
+            fqn,
+            type: data.entity?.type || 'table',
+          },
+          nodes: (data.nodes || []).map((n: any) => ({
+            id:   n.id,
+            name: n.name || n.fullyQualifiedName?.split('.').pop(),
+            fqn:  n.fullyQualifiedName,
+            type: n.type,
+          })),
+          edges: (data.edges || []).map((e: any) => ({
+            fromEntity: e.fromEntity?.id || e.fromEntity,
+            toEntity:   e.toEntity?.id   || e.toEntity,
+          })),
+        };
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  const lineage = results
+    .filter(r => r.status === 'fulfilled' && r.value !== null)
+    .map(r => (r as PromiseFulfilledResult<any>).value);
+
+  return res.json({ lineage });
+};
+
+// GET /api/owners — derives owners from in-memory incidents
+export const getOwners = (_req: Request, res: Response) => {
+  const incidents = getStoredIncidents();
+  const ownerMap  = new Map<string, any>();
+
+  incidents.forEach((inc: any) => {
+    const key = inc.ownerName || inc.owner || 'Unknown';
+    if (!ownerMap.has(key)) {
+      ownerMap.set(key, {
+        id:            key,
+        name:          key,
+        email:         inc.ownerEmail || `${key.toLowerCase().replace(/\s+/g, '.')}@company.com`,
+        type:          'user',
+        tableFqn:      inc.tableFqn || '',
+        incidentCount: 0,
+      });
+    }
+    ownerMap.get(key).incidentCount += 1;
+  });
+
+  const owners = Array.from(ownerMap.values())
+    .sort((a, b) => b.incidentCount - a.incidentCount);
+
+  return res.json({ owners });
 };

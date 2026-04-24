@@ -21,7 +21,7 @@ export default function Footer() {
           Powered by OpenMetadata · Slack · Gemini AI
         </span>
         <span className="app-footer-right">
-          Made by{' '}
+          Dev @{' '}
           <a
             href="https://linkedin.com/in/jaya6400"
             target="_blank"

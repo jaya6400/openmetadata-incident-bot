@@ -6,12 +6,12 @@ import Footer from './components/Footer';
 import StatCard from './components/StatCard';
 import IncidentRow from './components/IncidentRow';
 import EmptyState from './components/EmptyState';
+import LineageView from './components/LineageView';
+import OwnersView from './components/OwnersView';
 import type { Incident } from './types/incident';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
-// Matches the real OpenMetadata ChangeEvent schema (changeEvent.json)
-// Required fields: id, eventType, entityType, entityId, timestamp
 const buildSimulatePayload = () => ({
   id: crypto.randomUUID(),
   eventType: 'entityUpdated',
@@ -26,8 +26,7 @@ const buildSimulatePayload = () => ({
     name: 'stg_orders_row_count_to_be_between',
     fullyQualifiedName:
       'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders.stg_orders_row_count_to_be_between',
-    entityLink:
-      '<#E::table::acme_nexus_analytics.ANALYTICS.STAGING.stg_orders>',
+    entityLink: '<#E::table::acme_nexus_analytics.ANALYTICS.STAGING.stg_orders>',
     entityFQN: 'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders',
     testSuite: {
       id: crypto.randomUUID(),
@@ -64,10 +63,11 @@ const buildSimulatePayload = () => ({
 
 export default function App() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'all' | 'failed'>('all');
-  const [simulating, setSimulating] = useState(false);
-  const [fetchingOM, setFetchingOM] = useState(false);
+  const [loading, setLoading]     = useState(true);
+  const [filter, setFilter]       = useState<'all' | 'failed'>('all');
+  const [activeTab, setActiveTab] = useState('incidents');
+  const [simulating, setSimulating]   = useState(false);
+  const [fetchingOM, setFetchingOM]   = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error') => {
@@ -77,7 +77,7 @@ export default function App() {
 
   const fetchIncidents = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/api/incidents`);
+      const res  = await fetch(`${API_URL}/api/incidents`);
       const data = await res.json();
       setIncidents(data.incidents || []);
     } catch {
@@ -87,13 +87,13 @@ export default function App() {
     }
   }, []);
 
+  // Auto-refresh every 5 seconds
   useEffect(() => {
     fetchIncidents();
-    const interval = setInterval(fetchIncidents, 30000);
+    const interval = setInterval(fetchIncidents, 5000);
     return () => clearInterval(interval);
   }, [fetchIncidents]);
 
-  // POST a real ChangeEvent payload to your webhook — no curl needed
   const handleSimulate = async () => {
     setSimulating(true);
     try {
@@ -113,7 +113,6 @@ export default function App() {
     }
   };
 
-  // Fetch real incidents from OpenMetadata sandbox via backend proxy
   const handleFetchOM = async () => {
     setFetchingOM(true);
     try {
@@ -124,7 +123,7 @@ export default function App() {
       showToast(
         count > 0
           ? `✅ Pulled ${count} incident(s) from OpenMetadata`
-          : '✅ No open incidents in OpenMetadata right now',
+          : '✅ No open incidents in OpenMetadata sandbox right now',
         'success'
       );
       await fetchIncidents();
@@ -136,12 +135,13 @@ export default function App() {
     }
   };
 
-  const total = incidents.length;
-  const failed = incidents.filter(i => i.status === 'Failed').length;
+  const total    = incidents.length;
+  const failed   = incidents.filter(i => i.status === 'Failed').length;
   const slackSent = incidents.filter(i => i.slackSent).length;
-  const healthy = total - failed;
-  const filtered =
-    filter === 'failed' ? incidents.filter(i => i.status === 'Failed') : incidents;
+  const healthy  = total - failed;
+  const filtered = filter === 'failed'
+    ? incidents.filter(i => i.status === 'Failed')
+    : incidents;
 
   return (
     <div className="app-shell">
@@ -153,73 +153,92 @@ export default function App() {
       />
 
       <div className="layout">
-        <Sidebar total={total} failed={failed} healthy={healthy} />
+        <Sidebar
+          total={total}
+          failed={failed}
+          healthy={healthy}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+        />
 
         <div className="main-content">
-          {/* Topbar — filter controls only, live badge removed */}
-          <div className="topbar">
-            <div>
-              <div className="topbar-title">Incident Feed</div>
-              <div className="topbar-sub">Data Quality Failures · OpenMetadata</div>
-            </div>
-            <div className="topbar-actions">
-              <div className="filter-group">
-                {(['all', 'failed'] as const).map(f => (
-                  <button
-                    key={f}
-                    className={`filter-btn ${filter === f ? 'active' : ''}`}
-                    onClick={() => setFilter(f)}
-                  >
-                    {f.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-              <button className="refresh-btn" onClick={fetchIncidents}>
-                ↻ Refresh
-              </button>
-            </div>
-          </div>
-
-          <main className="page-main">
-            <div className="stats-grid">
-              <StatCard label="Total Incidents" value={total} sub="All time recorded" color="var(--blue)" icon="📊" index={0} />
-              <StatCard label="DQ Failures" value={failed} sub="Require attention" color="var(--red)" icon="🔴" index={1} />
-              <StatCard label="Slack Alerts Sent" value={slackSent} sub="Teams notified" color="var(--accent)" icon="💬" index={2} />
-            </div>
-
-            <div className="feed-header">
-              <div className="feed-title-group">
-                <span className="feed-title">Recent Incidents</span>
-                <span className="feed-count">{filtered.length}</span>
-              </div>
-              <span className="feed-refresh-note">Auto-refresh: 30s</span>
-            </div>
-
-            {filtered.length > 0 && (
-              <div className="table-header">
-                {['Test / Table', 'Owner', 'Status', 'Time'].map((h, i) => (
-                  <div key={h} className={`table-header-cell ${i === 3 ? 'right' : ''}`}>{h}</div>
-                ))}
-              </div>
-            )}
-
-            {loading ? (
-              <div className="loading-state">
-                <div className="loading-spinner">⟳</div>
-                <div>Fetching incidents...</div>
-              </div>
-            ) : filtered.length === 0 ? (
-              <EmptyState isFiltered={filter === 'failed'} />
-            ) : (
-              <AnimatePresence>
-                <div className="incident-list">
-                  {filtered.map((incident, i) => (
-                    <IncidentRow key={incident.id} incident={incident} index={i} />
-                  ))}
+          {activeTab === 'incidents' && (
+            <>
+              {/* Topbar */}
+              <div className="topbar">
+                <div>
+                  <div className="topbar-title">Incident Feed</div>
+                  <div className="topbar-sub">Data Quality Failures · OpenMetadata</div>
                 </div>
-              </AnimatePresence>
-            )}
-          </main>
+                <div className="topbar-actions">
+                  <div className="filter-group">
+                    {(['all', 'failed'] as const).map(f => (
+                      <button
+                        key={f}
+                        className={`filter-btn ${filter === f ? 'active' : ''}`}
+                        onClick={() => setFilter(f)}
+                      >
+                        {f.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <main className="page-main">
+                <div className="stats-grid">
+                  <StatCard label="Total Incidents" value={total}    sub="All time recorded"  color="var(--blue)"   icon="📊" index={0} />
+                  <StatCard label="DQ Failures"     value={failed}   sub="Require attention"  color="var(--red)"    icon="🔴" index={1} />
+                  <StatCard label="Slack Alerts Sent" value={slackSent} sub="Teams notified"  color="var(--accent)" icon="💬" index={2} />
+                </div>
+
+                <div className="feed-header">
+                  <div className="feed-title-group">
+                    <span className="feed-title">Recent Incidents</span>
+                    <span className="feed-count">{filtered.length}</span>
+                  </div>
+                  <span className="feed-refresh-note">Auto-refresh: 5s</span>
+                </div>
+
+                {filtered.length > 0 && (
+                  <div className="table-header">
+                    {['Test / Table', 'Owner', 'Status', 'Time'].map((h, i) => (
+                      <div key={h} className={`table-header-cell ${i === 3 ? 'right' : ''}`}>{h}</div>
+                    ))}
+                  </div>
+                )}
+
+                {loading ? (
+                  <div className="loading-state">
+                    <div className="loading-spinner">⟳</div>
+                    <div>Fetching incidents...</div>
+                  </div>
+                ) : filtered.length === 0 ? (
+                  <EmptyState isFiltered={filter === 'failed'} />
+                ) : (
+                  <AnimatePresence>
+                    <div className="incident-list">
+                      {filtered.map((incident, i) => (
+                        <IncidentRow key={incident.id} incident={incident} index={i} />
+                      ))}
+                    </div>
+                  </AnimatePresence>
+                )}
+              </main>
+            </>
+          )}
+
+          {activeTab === 'lineage' && (
+            <main className="page-main">
+              <LineageView />
+            </main>
+          )}
+
+          {activeTab === 'owners' && (
+            <main className="page-main">
+              <OwnersView />
+            </main>
+          )}
         </div>
       </div>
 
