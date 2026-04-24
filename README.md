@@ -322,20 +322,24 @@ Important deployment note:
 ### Frontend UI
 
 - Incident Feed desktop view
-> ![Incident Feed](ADD_FRONTEND_SCREENSHOT_LINK_HERE)
+> ![Incident Feed](docs/screenshots/dashboard.PNG)
 - Mobile responsive view
-> ![Mobile View](ADD_MOBILE_SCREENSHOT_LINK_HERE)
+> ![Mobile View](docs/screenshots/mobile-responsive.png)
 - Lineage page
-> ![Lineage View](ADD_LINEAGE_SCREENSHOT_LINK_HERE)
+> ![Lineage View](docs/screenshots/lineage-page.png)
 - Owners page
-> ![Owners View](ADD_OWNERS_SCREENSHOT_LINK_HERE)
+> ![Owners View](docs/screenshots/owner-page.PNG)
 
 ### Slack App
 
 - Slack incident alert message
-> ![Slack Incident Alert](docs/screenshots/incident-feed.png)
-- Slack slash command output
-> ![Slack Slash Command](ADD_SLACK_COMMAND_SCREENSHOT_LINK_HERE)
+> ![Slack Incident Alert](docs/screenshots/slack-data-quality-incident.png)
+- Slack `/om-status` command output
+> ![Slack Status Command](docs/screenshots/slack-command-om-status.png)
+- Slack `/om-lineage` command output
+> ![Slack Status Command](docs/screenshots/slack-command-om-lineage.png)
+- Slack `/om-owner` command output
+> ![Slack Status Command](docs/screenshots/slack-command-om-owner.png)
 
 ## 9. Author
 
