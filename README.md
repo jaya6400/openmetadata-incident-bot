@@ -1,95 +1,46 @@
 # OM Incident Bot
 
-An AI-assisted incident response copilot for OpenMetadata that turns data quality failures into actionable alerts, ownership context, lineage impact analysis, and a polished triage dashboard.
+OM Incident Bot is an AI-assisted incident response layer built on top of OpenMetadata. It converts data quality failures into owner-aware Slack alerts, lineage-based impact context, and a clean incident dashboard for faster triage.
 
-Built for the [OpenMetadata Hackathon](https://www.wemakedevs.org/hackathons/openmetadata).
+## 1. About The Project
 
-## Live Links
+Data quality incidents often create a chain reaction across analytics, data engineering, and business teams. A failed test is not enough information by itself. Teams still need to answer:
+
+- What exactly failed?
+- Who owns it?
+- Which downstream assets are affected?
+- What should be done first?
+
+OM Incident Bot solves that by using OpenMetadata as the system of context and combining it with Slack and AI to create a practical incident response workflow.
+
+The project has two main parts:
+
+- A React dashboard for incident triage, lineage inspection, and owner visibility
+- An Express backend that receives OpenMetadata events, enriches them with metadata context, and sends Slack alerts
+
+## 2. Problem It Solves
+
+This project solves one focused problem:
+
+**OpenMetadata can detect data quality issues, but teams still lose time manually collecting ownership, lineage, and action context before they can respond.**
+
+OM Incident Bot reduces that gap by:
+
+- receiving test case failure events from OpenMetadata
+- identifying the table owner
+- fetching lineage to understand blast radius
+- generating a short AI summary for triage
+- sending a rich Slack alert
+- showing incidents in a responsive UI for follow-up
+
+In short, it turns a failed data quality signal into an actionable incident workflow.
+
+## 3. Live Links
 
 - Frontend (Vercel): `ADD_VERCEL_LINK_HERE`
 - Demo Video (YouTube): `ADD_YOUTUBE_DEMO_LINK_HERE`
 
-## Why This Project Exists
-
-Data quality failures are rarely just a failed test. They create confusion across teams:
-
-- Who owns the broken asset?
-- Which downstream tables are impacted?
-- What should be done first?
-- How can the right person be notified fast enough?
-
-OpenMetadata already provides the foundation for metadata, lineage, observability, and governance. OM Incident Bot builds on top of that foundation to make data quality issues operationally actionable.
-
-Instead of forcing teams to manually inspect metadata, lineage, and ownership after every failed test, this project creates a workflow where a failure can immediately become:
-
-- a Slack alert to the right owner,
-- an AI-assisted root cause summary,
-- a visual incident dashboard,
-- a lineage-aware impact view,
-- and an ownership-centric triage surface.
-
-## What It Does
-
-OM Incident Bot listens to OpenMetadata data quality events and helps teams respond faster.
-
-### Core capabilities
-
-- Receives OpenMetadata test case webhook events
-- Detects failed data quality checks
-- Resolves table ownership from OpenMetadata APIs
-- Fetches lineage to estimate downstream blast radius
-- Generates concise AI analysis using Gemini
-- Sends rich Slack alerts with direct action links
-- Displays incidents in a premium React dashboard
-- Supports OpenMetadata pull-based fetch for recent failed and passed/resolved results
-- Exposes lineage and owner views for quick triage
-- Supports Slack slash command workflows for metadata lookup
-
-## Key Features
-
-### 1. Real-time incident detection
-
-When a test case fails in OpenMetadata, the backend processes the webhook and creates a normalized incident record.
-
-### 2. Ownership-aware alerting
-
-The bot uses OpenMetadata metadata to identify the owner and can map that owner to Slack for direct escalation.
-
-### 3. Lineage-powered impact analysis
-
-For each failed table, the system fetches lineage from OpenMetadata to understand upstream dependencies and downstream risk.
-
-### 4. AI-assisted triage
-
-Gemini generates a short 3-point analysis:
-
-- most likely root cause,
-- immediate next action,
-- downstream risk summary.
-
-This helps reduce time-to-understanding for on-call engineers, analytics teams, and data owners.
-
-### 5. Incident dashboard
-
-The frontend provides:
-
-- incident feed,
-- status filters,
-- stat cards,
-- owner summary,
-- lineage view,
-- mobile-friendly navigation,
-- and a premium, readable UI built for daily use.
-
-### 6. Slack workflows
-
-The project supports Slack slash commands for fast operational metadata access:
-
-- `/om-owner <table-fqn>`
-- `/om-status <table-fqn>`
-- `/om-lineage <table-fqn>`
-
-## Architecture
+## 4. Tech Stack Used
 
 ### Frontend
 
@@ -97,6 +48,7 @@ The project supports Slack slash commands for fast operational metadata access:
 - TypeScript
 - Vite
 - Framer Motion
+- CSS
 
 ### Backend
 
@@ -104,121 +56,187 @@ The project supports Slack slash commands for fast operational metadata access:
 - Express
 - TypeScript
 - Axios
+- body-parser
+- cors
 
-### AI + Integrations
+### Integrations
 
 - OpenMetadata APIs
 - Slack API
 - Google Gemini API
 
-## How It Uses OpenMetadata
+## 5. Project Architecture
 
-This project is intentionally built to demonstrate deep OpenMetadata integration, not just superficial branding.
-
-### OpenMetadata features used
-
-- Test case webhooks for failure-driven automation
-- Data quality incident status API for pull-based incident/result sync
-- Table metadata APIs for ownership and enrichment
-- Lineage APIs for downstream impact analysis
-- OpenMetadata UI deep links for quick investigation
-- Test case and table FQN resolution for entity-level context
-
-### Why that matters
-
-OM Incident Bot uses OpenMetadata as the source of truth for metadata context. It does not treat incidents as isolated app-level events. Every alert and dashboard view is enriched using metadata already managed by OpenMetadata.
-
-That makes the project a strong example of how OpenMetadata can power real operational workflows across observability, discovery, and governance.
-
-## User Experience
-
-The dashboard is designed to feel operational, fast, and trustworthy.
-
-### UX highlights
-
-- sticky topbar with quick actions
-- responsive sidebar navigation
-- mobile-friendly menu behavior across all views
-- readable incident cards with status color coding
-- clean separation of incidents, lineage, and owners
-- high-contrast footer and interface text
-- minimal-friction flow from alert to diagnosis
-
-This matters because a metadata tool only becomes useful if teams actually want to use it during real incidents.
-
-## Why This Is Valuable
-
-### Potential impact
-
-This project reduces the gap between detection and action. Instead of requiring a data engineer or analyst to manually jump between multiple tools, the system brings together:
-
-- what failed,
-- who owns it,
-- what is affected,
-- and what to do next.
-
-That can reduce alert fatigue, improve accountability, and shorten incident response time for data teams.
-
-### Creativity and innovation
-
-The interesting part is not just “showing incidents.” The project combines:
-
-- metadata context,
-- lineage blast radius,
-- AI triage,
-- Slack workflows,
-- and a live dashboard
-
-into one coherent operator experience built on OpenMetadata.
-
-### Technical excellence
-
-The codebase is split into a clear client/server architecture with typed models, modular services, API routes, and reusable UI components. The dashboard has also been refactored for cleaner responsiveness, sticky layout behavior, and maintainable styling.
-
-## Project Flow
+## High-Level Flow
 
 1. OpenMetadata emits a test case event.
 2. The backend receives the webhook.
-3. The bot resolves ownership and table context.
-4. Lineage is fetched to understand impact.
+3. The backend fetches metadata context from OpenMetadata.
+4. Lineage and ownership are resolved.
 5. Gemini generates a short triage summary.
-6. Slack alert is sent with actionable links.
-7. The frontend dashboard displays incidents, ownership, and lineage views.
-8. Users can also pull recent OpenMetadata incident/result data into the feed.
+6. Slack alert is sent to the right channel and owner context is attached.
+7. The frontend dashboard shows incidents, lineage, and owners.
+8. Users can also pull recent OpenMetadata incident/result records into the dashboard.
 
-## Screens and Workflows
+## Repository Structure
 
-### Incident Feed
+```text
+openmetadata-incident-bot/
+├─ client/
+│  ├─ public/
+│  ├─ src/
+│  │  ├─ components/
+│  │  ├─ styles/
+│  │  ├─ types/
+│  │  ├─ utils/
+│  │  └─ App.tsx
+│  └─ package.json
+├─ server/
+│  ├─ src/
+│  │  ├─ controllers/
+│  │  ├─ models/
+│  │  ├─ routes/
+│  │  ├─ services/
+│  │  └─ index.ts
+│  └─ package.json
+└─ README.md
+```
 
-- View recent incidents and pulled OpenMetadata results
-- Filter between all and failed records
-- Inspect Slack notification state
-- Expand AI analysis for additional context
+The backend follows a clean MVC-inspired structure:
 
-### Lineage View
+- `routes/` defines API endpoints
+- `controllers/` handles request/response logic
+- `models/` manages incident data structure and storage logic
+- `services/` contains integration logic for OpenMetadata, Slack, and Gemini
 
-- See upstream and downstream metadata relationships
-- Understand the likely blast radius of a failure
+This makes the project modular, readable, and easier to maintain.
 
-### Owners View
+## Frontend Architecture
 
-- Identify responsible owners across impacted assets
-- Prioritize follow-up based on incident count
+The frontend is a Vite + React dashboard with three main views:
 
-### Slack Commands
+- Incident Feed
+- Lineage
+- Owners
 
-- Query owner, status, and lineage without opening the dashboard
+The UI is optimized for operational use:
 
-## Local Setup
+- sticky topbar actions
+- mobile sidebar menu
+- status-filtered incident feed
+- owner and lineage context
+- responsive layout for desktop and mobile
 
-### 1. Clone the repository
+## Backend Architecture
+
+The backend exposes REST endpoints and integration handlers:
+
+- `POST /api/webhook`
+- `POST /api/slack/commands`
+- `GET /api/incidents`
+- `GET /api/om-incidents`
+- `GET /api/lineage`
+- `GET /api/owners`
+- `GET /health`
+
+The backend is responsible for:
+
+- receiving webhook events
+- enriching incidents with OpenMetadata data
+- sending Slack alerts
+- generating Gemini summaries
+- serving normalized incident data to the frontend
+
+## OpenMetadata Authentication And API Usage
+
+This project uses an OpenMetadata Personal Access Token through:
+
+- `OPMD_JWT_TOKEN`
+
+That token is sent from the backend in the Authorization header:
+
+```http
+Authorization: Bearer <OPMD_JWT_TOKEN>
+```
+
+### OpenMetadata APIs used
+
+#### 1. Test Case Incident Status API
+
+Used for pull-based incident/result sync from OpenMetadata:
+
+```text
+GET /api/v1/dataQuality/testCases/testCaseIncidentStatus
+```
+
+Purpose:
+
+- fetch recent OpenMetadata incident status records
+- show failed and resolved/passed records in the dashboard
+
+#### 2. Test Case Details API
+
+Used to enrich webhook events with owner and entity details:
+
+```text
+GET /api/v1/testCases/name/:fqn?fields=owner,testDefinition,entityLink
+```
+
+Purpose:
+
+- resolve owner details for the test case
+- map the failing test case back to its metadata context
+
+#### 3. Table Details API
+
+Used in multiple places:
+
+```text
+GET /api/v1/tables/name/:tableFqn?fields=owners
+GET /api/v1/tables/name/:tableFqn?fields=owners,tags,description,testSuite
+```
+
+Purpose:
+
+- fallback owner lookup when test case lookup is unavailable
+- Slack slash command responses
+- table description, tags, and test suite enrichment
+
+#### 4. Table Lineage API
+
+Used for impact analysis:
+
+```text
+GET /api/v1/lineage/table/name/:tableFqn
+```
+
+Purpose:
+
+- find upstream dependencies
+- find downstream impacted tables
+- support dashboard lineage view
+- support Slack lineage command
+
+## How PAT flows through the system
+
+1. You generate a PAT in OpenMetadata.
+2. The PAT is stored as `OPMD_JWT_TOKEN` in backend environment variables.
+3. The backend calls OpenMetadata APIs using Axios.
+4. The frontend never directly stores or exposes the PAT.
+5. The frontend only talks to your backend through `VITE_API_URL`.
+
+This keeps OpenMetadata access controlled on the server side.
+
+## 6. Local Setup
+
+### Clone the repository
 
 ```bash
 git clone https://github.com/jaya6400/openmetadata-incident-bot.git
 cd openmetadata-incident-bot
 ```
 
-### 2. Start the backend
+### Start the backend
 
 ```bash
 cd server
@@ -226,7 +244,7 @@ npm install
 npm run dev
 ```
 
-### 3. Start the frontend
+### Start the frontend
 
 ```bash
 cd client
@@ -234,67 +252,107 @@ npm install
 npm run dev
 ```
 
-### 4. Configure environment variables
+### Backend environment variables
 
-Create a `.env` file in `server/` with the required values:
+Create `server/.env`:
 
 ```env
 PORT=3001
 OPMD_URL=https://sandbox.open-metadata.org
-OPMD_JWT_TOKEN=YOUR_OPENMETADATA_TOKEN
+OPMD_JWT_TOKEN=YOUR_OPENMETADATA_PAT
 OWNER_EMAIL=owner@example.com
 SLACK_BOT_TOKEN=YOUR_SLACK_BOT_TOKEN
 SLACK_CHANNEL_ID=YOUR_SLACK_CHANNEL_ID
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY
 ```
 
-The frontend can also use:
+### Frontend environment variables
+
+Create `client/.env`:
 
 ```env
 VITE_API_URL=http://localhost:3001
 VITE_OM_URL=https://sandbox.open-metadata.org
 ```
 
-## Deployment
+### Useful local URLs
 
-### Frontend
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:3001`
+- Health Check: `http://localhost:3001/health`
 
-The frontend is deployed on Vercel.
+## 7. Deployment
 
-- Add your deployed URL here: `ADD_VERCEL_LINK_HERE`
-- Configure `VITE_API_URL` to point to your deployed backend
+## Frontend Deployment
 
-### Backend
+The frontend is intended to be deployed on Vercel.
 
-The backend can be deployed on any Node-compatible platform such as Railway, Render, or a VPS.
+Steps:
 
-Make sure the deployed backend has access to:
+1. Import the `client` app into Vercel.
+2. Set `VITE_API_URL` to your deployed backend URL.
+3. Set `VITE_OM_URL` if needed.
+4. Deploy and add the final link in the README.
 
-- OpenMetadata token
-- Slack bot credentials
-- Gemini API key
+Frontend link:
 
-## Future Improvements
+`ADD_VERCEL_LINK_HERE`
 
-- Pull full healthy test execution history, not only resolved incident states
-- Persist incidents in a database instead of in-memory storage
-- Add authentication and multi-tenant workspaces
-- Add richer analytics for MTTR, failure frequency, and owner trends
-- Add acknowledgement and resolution workflows from Slack
-- Add policy/governance-aware enrichment using more OpenMetadata metadata fields
+## Backend Deployment
 
-## Repository Structure
+The backend is deployed on Railway hosting platform.
 
-```text
-openmetadata-incident-bot/
-├─ client/   # React dashboard
-└─ server/   # Express API, webhook handlers, Slack + OpenMetadata integration
+Required environment variables:
+
+- `PORT`
+- `OPMD_URL`
+- `OPMD_JWT_TOKEN`
+- `OWNER_EMAIL`
+- `SLACK_BOT_TOKEN`
+- `SLACK_CHANNEL_ID`
+- `GEMINI_API_KEY`
+
+Important deployment note:
+
+- Keep the OpenMetadata PAT only on the backend
+- Never expose `OPMD_JWT_TOKEN` in the frontend
+
+## 8. Screenshots
+
+### Frontend UI
+
+- Incident Feed desktop view
+- Mobile responsive view
+- Lineage page
+- Owners page
+
+```md
+![Incident Feed](ADD_FRONTEND_SCREENSHOT_LINK_HERE)
+![Mobile View](ADD_MOBILE_SCREENSHOT_LINK_HERE)
+![Lineage View](ADD_LINEAGE_SCREENSHOT_LINK_HERE)
+![Owners View](ADD_OWNERS_SCREENSHOT_LINK_HERE)
 ```
 
-## Submission Notes
+### Slack App
 
-This project is being submitted as part of the OpenMetadata Hackathon.
+- Slack incident alert message
+- Slack slash command output
 
-## Author
+```md
+![Slack Incident Alert](ADD_SLACK_ALERT_SCREENSHOT_LINK_HERE)
+![Slack Slash Command](ADD_SLACK_COMMAND_SCREENSHOT_LINK_HERE)
+![Incident Feed](docs/screenshots/incident-feed.png)
+```
 
-Jaya Dubey
+## 9. Author
+
+**Jaya Dubey**
+
+- GitHub: `https://github.com/jaya6400`
+- LinkedIn: `https://www.linkedin.com/in/jaya6400`
+
+<div align="center">
+
+Built for the [OpenMetadata Hackathon](https://www.wemakedevs.org/hackathons/openmetadata).
+
+</div>
