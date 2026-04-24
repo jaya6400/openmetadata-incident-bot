@@ -18,7 +18,12 @@ The project has two main parts:
 - A React dashboard for incident triage, lineage inspection, and owner visibility
 - An Express backend that receives OpenMetadata events, enriches them with metadata context, and sends Slack alerts
 
-## 2. Problem It Solves
+## 2. Live Links
+
+- Frontend (Vercel): `ADD_VERCEL_LINK_HERE`
+- Demo Video (YouTube): `ADD_YOUTUBE_DEMO_LINK_HERE`
+
+## 3. Problem It Solves
 
 This project solves one focused problem:
 
@@ -34,11 +39,6 @@ OM Incident Bot reduces that gap by:
 - showing incidents in a responsive UI for follow-up
 
 In short, it turns a failed data quality signal into an actionable incident workflow.
-
-## 3. Live Links
-
-- Frontend (Vercel): `ADD_VERCEL_LINK_HERE`
-- Demo Video (YouTube): `ADD_YOUTUBE_DEMO_LINK_HERE`
 
 ## 4. Tech Stack Used
 
@@ -322,34 +322,27 @@ Important deployment note:
 ### Frontend UI
 
 - Incident Feed desktop view
+> ![Incident Feed](ADD_FRONTEND_SCREENSHOT_LINK_HERE)
 - Mobile responsive view
+> ![Mobile View](ADD_MOBILE_SCREENSHOT_LINK_HERE)
 - Lineage page
+> ![Lineage View](ADD_LINEAGE_SCREENSHOT_LINK_HERE)
 - Owners page
-
-```md
-![Incident Feed](ADD_FRONTEND_SCREENSHOT_LINK_HERE)
-![Mobile View](ADD_MOBILE_SCREENSHOT_LINK_HERE)
-![Lineage View](ADD_LINEAGE_SCREENSHOT_LINK_HERE)
-![Owners View](ADD_OWNERS_SCREENSHOT_LINK_HERE)
-```
+> ![Owners View](ADD_OWNERS_SCREENSHOT_LINK_HERE)
 
 ### Slack App
 
 - Slack incident alert message
+> ![Slack Incident Alert](docs/screenshots/incident-feed.png)
 - Slack slash command output
-
-```md
-![Slack Incident Alert](ADD_SLACK_ALERT_SCREENSHOT_LINK_HERE)
-![Slack Slash Command](ADD_SLACK_COMMAND_SCREENSHOT_LINK_HERE)
-![Incident Feed](docs/screenshots/incident-feed.png)
-```
+> ![Slack Slash Command](ADD_SLACK_COMMAND_SCREENSHOT_LINK_HERE)
 
 ## 9. Author
 
 **Jaya Dubey**
 
-- GitHub: `https://github.com/jaya6400`
-- LinkedIn: `https://www.linkedin.com/in/jaya6400`
+- Portfolio: [Link](https://jaya-dubey-resume.netlify.app/)
+- LinkedIn: [Link](https://www.linkedin.com/in/jaya6400)
 
 <div align="center">
 
