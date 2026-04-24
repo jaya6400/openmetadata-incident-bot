@@ -1,8 +1,13 @@
 import { motion } from 'framer-motion';
 
-interface Props { isFiltered: boolean; }
+interface Props {
+  filter: 'all' | 'failed' | 'passed';
+}
 
-export default function EmptyState({ isFiltered }: Props) {
+export default function EmptyState({ filter }: Props) {
+  const isFailedFilter = filter === 'failed';
+  const isPassedFilter = filter === 'passed';
+
   return (
     <motion.div
       className="empty-state"
@@ -10,14 +15,16 @@ export default function EmptyState({ isFiltered }: Props) {
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="empty-icon">{isFiltered ? '🔍' : '✅'}</div>
+      <div className="empty-icon">{isFailedFilter ? '🔍' : '✅'}</div>
       <div className="empty-title">
-        {isFiltered ? 'No failures detected' : 'No incidents yet'}
+        {isFailedFilter ? 'No failures detected' : isPassedFilter ? 'No passed results yet' : 'No results yet'}
       </div>
       <div className="empty-sub">
-        {isFiltered
+        {isFailedFilter
           ? 'All DQ tests are passing'
-          : 'Fire a test webhook to see incidents here'}
+          : isPassedFilter
+            ? 'Pull or simulate a healthy OpenMetadata test result to see it here'
+            : 'Fire a test webhook to see results here'}
       </div>
     </motion.div>
   );

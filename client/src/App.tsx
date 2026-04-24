@@ -11,33 +11,59 @@ import type { Incident } from './types/incident';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
-const buildSimulatePayload = () => ({
+const demoTestCases = [
+  {
+    tableFqn: 'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders',
+    testCaseFqn:
+      'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders.stg_orders_row_count_to_be_between',
+    testName: 'stg_orders_row_count_to_be_between',
+    status: 'Failed' as const,
+    result: 'Row count 42 is not between expected range 100 and 500.',
+    failureReason: 'RowCountNotInRange',
+  },
+  {
+    tableFqn: 'sample_redshift.staging_db.integration.dim_customer',
+    testCaseFqn:
+      'sample_redshift.staging_db.integration.dim_customer.dim_customer_row_count_to_be_between',
+    testName: 'dim_customer_row_count_to_be_between',
+    status: 'Success' as const,
+    result: 'Row count 248 is within the expected range 100 and 500.',
+    failureReason: null,
+  },
+] as const;
+
+const buildSimulatePayload = ({
+  tableFqn,
+  testCaseFqn,
+  testName,
+  status,
+  result,
+  failureReason,
+}: (typeof demoTestCases)[number]) => ({
   id: crypto.randomUUID(),
   eventType: 'entityUpdated',
   entityType: 'testCase',
   entityId: crypto.randomUUID(),
-  entityFullyQualifiedName:
-    'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders.stg_orders_row_count_to_be_between',
+  entityFullyQualifiedName: testCaseFqn,
   timestamp: Date.now(),
   userName: 'ingestion-bot',
   entity: {
     id: crypto.randomUUID(),
-    name: 'stg_orders_row_count_to_be_between',
-    fullyQualifiedName:
-      'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders.stg_orders_row_count_to_be_between',
-    entityLink: '<#E::table::acme_nexus_analytics.ANALYTICS.STAGING.stg_orders>',
-    entityFQN: 'acme_nexus_analytics.ANALYTICS.STAGING.stg_orders',
+    name: testName,
+    fullyQualifiedName: testCaseFqn,
+    entityLink: `<#E::table::${tableFqn}>`,
+    entityFQN: tableFqn,
     testSuite: {
       id: crypto.randomUUID(),
-      name: 'acme_nexus_analytics_test_suite',
+      name: `${tableFqn}_test_suite`,
       type: 'testSuite',
     },
     testCaseResult: {
-      result: 'Row count 42 is not between expected range 100 and 500.',
-      testResultValue: [{ value: '42', name: 'rowCount' }],
-      testCaseStatus: 'Failed',
-      testCaseFailureReason: 'RowCountNotInRange',
-      testCaseFailureComment: 'Row count 42 is not between expected range 100 and 500.',
+      result,
+      testResultValue: [],
+      testCaseStatus: status,
+      testCaseFailureReason: failureReason,
+      testCaseFailureComment: status === 'Failed' ? result : null,
       timestamp: Date.now(),
     },
   },
@@ -46,11 +72,11 @@ const buildSimulatePayload = () => ({
       {
         name: 'testCaseResult',
         newValue: JSON.stringify({
-          result: 'Row count 42 is not between expected range 100 and 500.',
-          testResultValue: [{ value: '42', name: 'rowCount' }],
-          testCaseStatus: 'Failed',
-          testCaseFailureReason: 'RowCountNotInRange',
-          testCaseFailureComment: 'Row count 42 is not between expected range 100 and 500.',
+          result,
+          testResultValue: [],
+          testCaseStatus: status,
+          testCaseFailureReason: failureReason,
+          testCaseFailureComment: status === 'Failed' ? result : null,
           timestamp: Date.now(),
         }),
       },
@@ -63,9 +89,9 @@ const buildSimulatePayload = () => ({
 export default function App() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'all' | 'failed'>('all');
+  const [filter, setFilter] = useState<'all' | 'failed' | 'passed'>('all');
   const [activeTab, setActiveTab] = useState('incidents');
-  const [simulating, setSimulating] = useState(false);
+  const [simulatingKind, setSimulatingKind] = useState<'failed' | 'passed' | null>(null);
   const [fetchingOM, setFetchingOM] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -93,22 +119,29 @@ export default function App() {
     return () => clearInterval(interval);
   }, [fetchIncidents]);
 
-  const handleSimulate = async () => {
-    setSimulating(true);
+  const handleSimulate = async (kind: 'failed' | 'passed') => {
+    setSimulatingKind(kind);
     try {
+      const payload = demoTestCases.find((item) =>
+        kind === 'failed' ? item.status === 'Failed' : item.status === 'Success'
+      );
+      if (!payload) throw new Error(`No demo payload configured for ${kind}`);
+
       const res = await fetch(`${API_URL}/api/webhook`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildSimulatePayload()),
+        body: JSON.stringify(buildSimulatePayload(payload)),
       });
       if (!res.ok) throw new Error(`Webhook returned ${res.status}`);
-      showToast('Incident simulated and Slack alert sent.', 'success');
+
+      const actionLabel = payload.status === 'Failed' ? 'Failed incident' : 'Passed result';
+      showToast(`${actionLabel} simulated for ${payload.tableFqn}.`, 'success');
       setTimeout(fetchIncidents, 1000);
     } catch (err) {
       console.error('Simulate error:', err);
       showToast('Simulation failed. Check backend logs.', 'error');
     } finally {
-      setSimulating(false);
+      setSimulatingKind(null);
     }
   };
 
@@ -126,6 +159,7 @@ export default function App() {
         const deduped = merged.filter(
           (incident, index, array) => array.findIndex((candidate) => candidate.id === incident.id) === index
         );
+
         return deduped
           .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
           .slice(0, 50);
@@ -149,10 +183,11 @@ export default function App() {
   const failed = incidents.filter((incident) => incident.status === 'Failed').length;
   const slackSent = incidents.filter((incident) => incident.slackSent).length;
   const healthy = total - failed;
-  const filtered =
-    filter === 'failed'
-      ? incidents.filter((incident) => incident.status === 'Failed')
-      : incidents;
+  const filtered = incidents.filter((incident) => {
+    if (filter === 'failed') return incident.status === 'Failed';
+    if (filter === 'passed') return incident.status === 'Passed' || incident.status === 'Success';
+    return true;
+  });
 
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
@@ -162,7 +197,7 @@ export default function App() {
   const topbarContent = {
     incidents: {
       title: 'Incident Feed',
-      subtitle: 'Data Quality Failures · OpenMetadata',
+      subtitle: 'Data Quality incidents and results · OpenMetadata',
     },
     lineage: {
       title: 'Lineage',
@@ -214,7 +249,7 @@ export default function App() {
             {activeTab === 'incidents' && (
               <div className="topbar-actions">
                 <div className="filter-group">
-                  {(['all', 'failed'] as const).map((value) => (
+                  {(['all', 'failed', 'passed'] as const).map((value) => (
                     <button
                       key={value}
                       className={`filter-btn ${filter === value ? 'active' : ''}`}
@@ -229,18 +264,27 @@ export default function App() {
                   className="topbar-btn fetch"
                   onClick={handleFetchOM}
                   disabled={fetchingOM}
-                  title="Pull latest incidents from OpenMetadata sandbox"
+                  title="Pull latest results from OpenMetadata sandbox"
                 >
                   {fetchingOM ? 'Fetching Incident...' : 'Fetch Incident'}
                 </button>
 
                 <button
                   className="topbar-btn simulate"
-                  onClick={handleSimulate}
-                  disabled={simulating}
-                  title="Simulate a DQ failure webhook event"
+                  onClick={() => handleSimulate('failed')}
+                  disabled={simulatingKind !== null}
+                  title="Simulate a failed OpenMetadata test case event"
                 >
-                  {simulating ? 'Simulating Incident...' : 'Simulate Incident'}
+                  {simulatingKind === 'failed' ? 'Simulating Failed...' : 'Simulate Failed'}
+                </button>
+
+                <button
+                  className="topbar-btn simulate-passed"
+                  onClick={() => handleSimulate('passed')}
+                  disabled={simulatingKind !== null}
+                  title="Simulate a passed OpenMetadata test case event"
+                >
+                  {simulatingKind === 'passed' ? 'Simulating Passed...' : 'Simulate Passed'}
                 </button>
               </div>
             )}
@@ -248,70 +292,70 @@ export default function App() {
 
           {activeTab === 'incidents' && (
             <main className="page-main">
-                <div className="stats-grid">
-                  <StatCard
-                    label="Total Incidents"
-                    value={total}
-                    sub="All time recorded"
-                    color="var(--blue)"
-                    icon="📊"
-                    index={0}
-                  />
-                  <StatCard
-                    label="DQ Failures"
-                    value={failed}
-                    sub="Require attention"
-                    color="var(--red)"
-                    icon="🔴"
-                    index={1}
-                  />
-                  <StatCard
-                    label="Slack Alerts Sent"
-                    value={slackSent}
-                    sub="Teams notified"
-                    color="var(--accent)"
-                    icon="💬"
-                    index={2}
-                  />
-                </div>
+              <div className="stats-grid">
+                <StatCard
+                  label="Total Results"
+                  value={total}
+                  sub="All time recorded"
+                  color="var(--blue)"
+                  icon="📊"
+                  index={0}
+                />
+                <StatCard
+                  label="DQ Failures"
+                  value={failed}
+                  sub="Require attention"
+                  color="var(--red)"
+                  icon="🔴"
+                  index={1}
+                />
+                <StatCard
+                  label="Slack Alerts Sent"
+                  value={slackSent}
+                  sub="Teams notified"
+                  color="var(--accent)"
+                  icon="💬"
+                  index={2}
+                />
+              </div>
 
-                <div className="feed-header">
-                  <div className="feed-title-group">
-                    <span className="feed-title">Recent Incidents</span>
-                    <span className="feed-count">{filtered.length}</span>
-                  </div>
-                  <span className="feed-refresh-note">Auto-refresh: 5s</span>
+              <div className="feed-header">
+                <div className="feed-title-group">
+                  <span className="feed-title">Recent Results</span>
+                  <span className="feed-count">{filtered.length}</span>
                 </div>
+                <span className="feed-refresh-note">Auto-refresh: 5s</span>
+              </div>
 
-                {filtered.length > 0 && (
-                  <div className="table-header">
-                    {['Test / Table', 'Owner', 'Status', 'Time'].map((heading, index) => (
-                      <div
-                        key={heading}
-                        className={`table-header-cell ${index === 3 ? 'right' : ''}`}
-                      >
-                        {heading}
-                      </div>
+              {filtered.length > 0 && (
+                <div className="table-header">
+                  {['Test / Table', 'Owner', 'Status', 'Time'].map((heading, index) => (
+                    <div
+                      key={heading}
+                      className={`table-header-cell ${index === 3 ? 'right' : ''}`}
+                    >
+                      {heading}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {loading ? (
+                <div className="loading-state">
+                  <div className="loading-spinner">⟳</div>
+                  <div>Fetching results...</div>
+                </div>
+              ) : filtered.length === 0 ? (
+                <EmptyState filter={filter} />
+              ) : (
+                <AnimatePresence>
+                  <div className="incident-list">
+                    {filtered.map((incident, index) => (
+                      <IncidentRow key={incident.id} incident={incident} index={index} />
                     ))}
                   </div>
-                )}
-
-                {loading ? (
-                  <div className="loading-state">
-                    <div className="loading-spinner">⟳</div>
-                    <div>Fetching incidents...</div>
-                  </div>
-                ) : filtered.length === 0 ? (
-                  <EmptyState isFiltered={filter === 'failed'} />
-                ) : (
-                  <AnimatePresence>
-                    <div className="incident-list">
-                      {filtered.map((incident, index) => (
-                        <IncidentRow key={incident.id} incident={incident} index={index} />
-                      ))}
-                    </div>
-                  </AnimatePresence>
-                )}
+                </AnimatePresence>
+              )}
             </main>
           )}
 

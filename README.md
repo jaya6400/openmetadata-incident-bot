@@ -165,7 +165,7 @@ Authorization: Bearer <OPMD_JWT_TOKEN>
 
 Used for pull-based incident/result sync from OpenMetadata:
 
-```text
+```js
 GET /api/v1/dataQuality/testCases/testCaseIncidentStatus
 ```
 
@@ -178,7 +178,7 @@ Purpose:
 
 Used to enrich webhook events with owner and entity details:
 
-```text
+```js
 GET /api/v1/testCases/name/:fqn?fields=owner,testDefinition,entityLink
 ```
 
@@ -191,7 +191,7 @@ Purpose:
 
 Used in multiple places:
 
-```text
+```js
 GET /api/v1/tables/name/:tableFqn?fields=owners
 GET /api/v1/tables/name/:tableFqn?fields=owners,tags,description,testSuite
 ```
@@ -206,7 +206,7 @@ Purpose:
 
 Used for impact analysis:
 
-```text
+```js
 GET /api/v1/lineage/table/name/:tableFqn
 ```
 
