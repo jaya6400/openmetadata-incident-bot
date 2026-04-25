@@ -20,8 +20,8 @@ The project has two main parts:
 
 ## 2. Live Links
 
-- Frontend (Vercel): `ADD_VERCEL_LINK_HERE`
-- Demo Video (YouTube): `ADD_YOUTUBE_DEMO_LINK_HERE`
+- Frontend (Vercel): [Website Link](https://openmetadata-incident-bot-jd.vercel.app/)
+- Demo Video (YouTube): [Video Link](https://youtu.be/M84QhdeTKWc?si=0faRELARzTOCbNHU)
 
 ## 3. Problem It Solves
 
