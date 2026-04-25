@@ -341,7 +341,10 @@ Important deployment note:
 - Slack `/om-owner` command output
 > ![Slack Status Command](docs/screenshots/slack-command-om-owner.png)
 
-## 9. Author
+## 9. Coding Assistant used:
+- Claude Code, VS code copilot
+  
+## 10. Author
 
 **Jaya Dubey**
 
